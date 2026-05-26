@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1,user-scalable=no">
+<title>SKYDROP ULTRA</title>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+-webkit-tap-highlight-color:transparent;
+user-select:none;
+}
+
+html,body{
+width:100%;
+height:100%;
+overflow:hidden;
+background:#000;
+font-family:Arial,sans-serif;
+touch-action:manipulation;
+}
+
+#gameContainer{
+position:relative;
+width:100vw;
+height:100vh;
+overflow:hidden;
+}
+
+canvas{
+position:absolute;
+inset:0;
+width:100%;
+height:100%;
+}
+
+.screen{
+position:absolute;
+inset:0;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+gap:18px;
+padding:20px;
+background:
+radial-gradient(circle at top,#314cb0 0%,#121b30 45%,#06080f 100%);
+z-index:10;
+transition:.3s;
+}
+
+.hidden{
+opacity:0;
+pointer-events:none;
+transform:scale(.95);
+}
+
+.title{
+font-size:clamp(48px,11vw,90px);
+font-weight:900;
+letter-spacing:4px;
+background:linear-gradient(90deg,#fff,#8fe9ff,#fff);
+-webkit-background-clip:text;
+-webkit-text-fill-color:transparent;
+filter:drop-shadow(0 0 24px rgba(0,180,255,.8));
+text-align:center;
+}
+
+.subtitle{
+font-size:18px;
+color:#dff3ff;
+margin-top:-10px;
+margin-bottom:15px;
+}
+
+.btn{
+min-width:230px;
+padding:17px 24px;
+border:none;
+border-radius:20px;
+font-size:18px;
+font-weight:900;
+color:white;
+background:linear-gradient(135deg,#00c3ff,#4768ff);
+box-shadow:
+0 10px 25px rgba(0,140,255,.4),
+0 0 16px rgba(0,180,255,.4);
+transition:.12s;
+}
+
+.btn:active{
+transform:scale(.93);
+}
+
+.levelGrid{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:14px;
+width:min(95vw,450px);
+max-height:70vh;
+overflow:auto;
+}
+
+.levelBtn{
+height:78px;
+border:none;
+border-radius:18px;
+font-size:20px;
+font-weight:900;
+color:white;
+background:linear-gradient(135deg,#20355a,#4968ea);
+box-shadow:0 8px 18px rgba(0,0,0,.3);
+}
+
+.locked{
+opacity:.4;
+filter:grayscale(1);
+}
+
+.uiTop{
+position:absolute;
+top:12px;
+left:12px;
+right:12px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+z-index:5;
+pointer-events:none;
+}
+
+.uiGroup{
+display:flex;
+gap:10px;
+pointer-events:auto;
+}
+
+.uiBtn{
+width:52px;
+height:52px;
+border:none;
+border-radius:15px;
+background:rgba(255,255,255,.15);
+backdrop-filter:blur(8px);
+color:white;
+font-size:22px;
+font-weight:900;
+box-shadow:0 6px 18px rgba(0,0,0,.3);
+}
+
+.score{
+padding:10px 18px;
+border-radius:15px;
+font-size:24px;
+font-weight:900;
+color:white;
+background:rgba(0,0,0,.25);
+backdrop-filter:blur(8px);
+}
+
+.popup{
+position:absolute;
+left:50%;
+top:50%;
+transform:translate(-50%,-50%);
+width:min(92vw,430px);
+padding:30px 24px;
+border-radius:28px;
+background:rgba(12,18,35,.94);
+backdrop-filter:blur(18px);
+display:flex;
+flex-direction:column;
+align-items:center;
+gap:18px;
+z-index:30;
+text-align:center;
+box-shadow:
+0 20px 45px rgba(0,0,0,.5),
+0 0 35px rgba(0,180,255,.2);
+}
+
+.popupTitle{
+font-size:34px;
+font-weight:900;
+color:white;
+}
+
+.popupText{
+font-size:18px;
+color:#dcefff;
+line-height:1.4;
+}
+</style>
+</head>
+
+<body>
+
+<div id="gameContainer">
+
+<canvas id="game"></canvas>
+
+<div class="uiTop hidden" id="topUI">
+
+<div class="uiGroup">
+<button class="uiBtn" id="backBtn">←</button>
+<button class="uiBtn" id="pauseBtn">⏸</button>
+</div>
+
+<div class="score" id="scoreText">0</div>
+
+</div>
+
+<div class="screen" id="homeScreen">
+
+<div class="title">SKYDROP ULTRA</div>
+<div class="subtitle">by Prince Saroj</div>
+
+<button class="btn" id="playBtn">PLAY</button>
+<button class="btn">QUIT</button>
+
+</div>
+
+<div class="screen hidden" id="levelScreen">
+
+<div class="title" style="font-size:42px">LEVELS</div>
+
+<div class="levelGrid" id="levelGrid"></div>
+
+<button class="btn" id="levelBackBtn">BACK</button>
+
+</div>
+
+<div id="popupHolder"></div>
+
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function resize(){
+
+canvas.width = innerWidth * devicePixelRatio;
+canvas.height = innerHeight * devicePixelRatio;
+
+canvas.style.width = innerWidth+'px';
+canvas.style.height = innerHeight+'px';
+
+ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+
+resize();
+
+addEventListener('resize',resize);
+
+const homeScreen = document.getElementById('homeScreen');
+const levelScreen = document.getElementById('levelScreen');
+const popupHolder = document.getElementById('popupHolder');
+const topUI = document.getElementById('topUI');
+const scoreText = document.getElementById('scoreText');
+
+function show(el){
+el.classList.remove('hidden');
+}
+
+function hide(el){
+el.classList.add('hidden');
+}
+
+function rand(arr){
+return arr[Math.floor(Math.random()*arr.length)];
+}
+
+let audioCtx;
+
+function initAudio(){
+
+if(audioCtx) return;
+
+audioCtx =
+new (
+window.AudioContext ||
+window.webkitAudioContext
+)();
+}
+
+function tone(freq,duration,type='sine',vol=.05){
+
+initAudio();
+
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+
+osc.type = type;
+osc.frequency.value = freq;
+
+gain.gain.value = vol;
+
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+
+osc.start();
+
+gain.gain.exponentialRampToValueAtTime(
+0.0001,
+audioCtx.currentTime + duration
+);
+
+osc.stop(audioCtx.currentTime + duration);
+}
+
+function clickSound(){
+
+tone(700,.05,'triangle',.03);
+tone(1000,.04,'triangle',.02);
+}
+
+function flySound(){
+
+tone(550,.04,'triangle',.03);
+}
+
+function failSound(){
+
+const sounds = [
+70,80,90,100,110,
+120,130,140,150,160,
+170,180,190,200
+];
+
+tone(
+rand(sounds),
+.35,
+'sawtooth',
+.07
+);
+
+setTimeout(()=>{
+tone(60,.18,'square',.03);
+},90);
+}
+
+function winSound(){
+
+tone(700,.1,'triangle',.04);
+
+setTimeout(()=>{
+tone(900,.1,'triangle',.04);
+},100);
+
+setTimeout(()=>{
+tone(1200,.12,'triangle',.04);
+},180);
+}
+
+let unlocked =
+parseInt(localStorage.getItem('sky_unlock') || 1);
+
+const levelGrid =
+document.getElementById('levelGrid');
+
+function createLevels(){
+
+levelGrid.innerHTML='';
+
+for(let i=1;i<=10;i++){
+
+const btn =
+document.createElement('button');
+
+btn.className =
+'levelBtn ' +
+(i<=unlocked ? '' : 'locked');
+
+btn.innerHTML =
+i<=unlocked
+? 'LEVEL '+i
+: '🔒 LEVEL '+i;
+
+if(i<=unlocked){
+
+btn.onclick=()=>{
+
+clickSound();
+
+startLevel(i);
+};
+}
+
+levelGrid.appendChild(btn);
+}
+}
+
+createLevels();
+
+document.getElementById('playBtn').onclick=()=>{
+
+clickSound();
+
+hide(homeScreen);
+
+show(levelScreen);
+};
+
+document.getElementById('levelBackBtn').onclick=()=>{
+
+clickSound();
+
+hide(levelScreen);
+
+show(homeScreen);
+};
+
+let running=false;
+let paused=false;
+let currentLevel=1;
+let game;
+
+function startLevel(level){
+
+currentLevel = level;
+
+hide(levelScreen);
+
+show(topUI);
+
+let speed = 2.1 + level*.2;
+let gap = 185 - level*4;
+let spawnRate = 120 - level*2;
+let targetScore = 8 + level*3;
+
+if(level===1){
+
+speed = 1.5;
+gap = 260;
+spawnRate = 170;
+targetScore = 6;
+}
+
+if(level===2){
+
+speed = 1.7;
+gap = 235;
+spawnRate = 155;
+targetScore = 8;
+}
+
+game = {
+
+score:0,
+
+targetScore,
+
+bird:{
+x:140,
+y:innerHeight*.45,
+vy:0,
+rot:0
+},
+
+pipes:[],
+
+clouds:[],
+
+spawn:0,
+
+spawnRate,
+
+speed,
+
+gap,
+
+frame:0,
+
+finalPipe:false
+};
+
+for(let i=0;i<5;i++){
+
+game.clouds.push({
+x:Math.random()*innerWidth*2,
+y:Math.random()*innerHeight*.4,
+s:80+Math.random()*100,
+v:.03+Math.random()*.06
+});
+}
+
+scoreText.textContent='0';
+
+running=true;
+paused=false;
+}
+
+function spawnPipe(final=false){
+
+const top =
+100 +
+Math.random()*(innerHeight-420);
+
+game.pipes.push({
+x:innerWidth + 240,
+top,
+w:90,
+passed:false,
+final
+});
+}
+
+function tap(){
+
+if(!running || paused) return;
+
+game.bird.vy = -6.8;
+
+flySound();
+}
+
+addEventListener('pointerdown',tap);
+
+document.getElementById('backBtn').onclick=()=>{
+
+running=false;
+
+hide(topUI);
+
+show(levelScreen);
+};
+
+document.getElementById('pauseBtn').onclick=()=>{
+
+paused = !paused;
+
+clickSound();
+};
+
+const failLines = [
+"bro got cooked 🍳😭",
+"skill issue detected 💀",
+"reaction time = potato 🥔",
+"bird ne resign kar diya 🐤💔",
+"legend says level 1 impossible 😭"
+];
+
+const rewards = [
+"👑 KHOP KHOP KING",
+"🔥 REEL MASTER",
+"⚡ SKY LORD",
+"🚀 ULTRA GAMER"
+];
+
+function gameOver(){
+
+if(!running) return;
+
+running=false;
+
+failSound();
+
+popupHolder.innerHTML=`
+<div class="popup">
+<div class="popupTitle">GAME OVER</div>
+<div class="popupText">${rand(failLines)}</div>
+<button class="btn" id="retryBtn">RETRY</button>
+<button class="btn" id="menuBtn">LEVEL MENU</button>
+</div>
+`;
+
+document.getElementById('retryBtn').onclick=()=>{
+
+clickSound();
+
+popupHolder.innerHTML='';
+
+startLevel(currentLevel);
+};
+
+document.getElementById('menuBtn').onclick=()=>{
+
+clickSound();
+
+popupHolder.innerHTML='';
+
+hide(topUI);
+
+show(levelScreen);
+};
+}
+
+function completeLevel(){
+
+running=false;
+
+winSound();
+
+if(currentLevel===unlocked && unlocked<10){
+
+unlocked++;
+
+localStorage.setItem(
+'sky_unlock',
+unlocked
+);
+
+createLevels();
+}
+
+popupHolder.innerHTML=`
+<div class="popup">
+<div class="popupTitle">LEVEL COMPLETE</div>
+<div class="popupText">${rand(rewards)}</div>
+<button class="btn" id="nextBtn">NEXT LEVEL</button>
+<button class="btn" id="levelMenuBtn">LEVEL MENU</button>
+</div>
+`;
+
+document.getElementById('nextBtn').onclick=()=>{
+
+clickSound();
+
+popupHolder.innerHTML='';
+
+if(currentLevel<10){
+
+startLevel(currentLevel+1);
+
+}else{
+
+hide(topUI);
+
+show(levelScreen);
+}
+};
+
+document.getElementById('levelMenuBtn').onclick=()=>{
+
+clickSound();
+
+popupHolder.innerHTML='';
+
+hide(topUI);
+
+show(levelScreen);
+};
+}
+
+function update(){
+
+if(!running || paused) return;
+
+game.frame++;
+
+game.spawn++;
+
+if(game.spawn > game.spawnRate){
+
+game.spawn = 0;
+
+if(
+game.score >= game.targetScore &&
+!game.finalPipe
+){
+
+spawnPipe(true);
+
+game.finalPipe=true;
+
+}else{
+
+spawnPipe(false);
+}
+}
+
+const b = game.bird;
+
+b.vy += 0.34;
+
+if(b.vy > 7){
+b.vy = 7;
+}
+
+b.vy *= 0.985;
+
+b.y += b.vy;
+
+b.rot += ((b.vy*.05)-b.rot)*.12;
+
+if(b.y < 0){
+
+b.y = 0;
+b.vy = 0;
+}
+
+if(b.y > innerHeight-90){
+
+gameOver();
+}
+
+for(const p of game.pipes){
+
+p.x -= game.speed;
+
+if(!p.passed && p.x+p.w < b.x){
+
+p.passed=true;
+
+if(p.final){
+
+completeLevel();
+
+return;
+
+}else{
+
+game.score++;
+
+scoreText.textContent=
+game.score + ' / ' + game.targetScore;
+}
+}
+
+const hit =
+b.x + 22 > p.x &&
+b.x - 22 < p.x+p.w &&
+(
+b.y - 18 < p.top ||
+b.y + 18 > p.top + game.gap
+);
+
+if(hit){
+
+gameOver();
+
+return;
+}
+}
+
+game.pipes =
+game.pipes.filter(
+p=>p.x>-150
+);
+}
+
+function drawBackground(){
+
+const g =
+ctx.createLinearGradient(
+0,0,0,innerHeight
+);
+
+g.addColorStop(0,'#57adff');
+g.addColorStop(.5,'#8fe5ff');
+g.addColorStop(1,'#f2ffff');
+
+ctx.fillStyle=g;
+
+ctx.fillRect(
+0,0,
+innerWidth,
+innerHeight
+);
+
+for(const c of game.clouds){
+
+c.x -= c.v;
+
+if(c.x < -300){
+
+c.x = innerWidth + 300;
+}
+
+ctx.globalAlpha=.05;
+
+ctx.fillStyle='white';
+
+ctx.beginPath();
+
+ctx.ellipse(
+c.x,
+c.y,
+c.s,
+c.s*.25,
+0,
+0,
+Math.PI*2
+);
+
+ctx.fill();
+
+ctx.globalAlpha=1;
+}
+
+ctx.fillStyle='#44da6c';
+
+ctx.fillRect(
+0,
+innerHeight-75,
+innerWidth,
+75
+);
+}
+
+function drawPipes(){
+
+for(const p of game.pipes){
+
+const final = p.final;
+
+ctx.shadowBlur =
+final ? 35 : 8;
+
+ctx.shadowColor =
+final
+? 'rgba(255,180,0,.9)'
+: 'rgba(0,0,0,.2)';
+
+const grad =
+ctx.createLinearGradient(
+p.x,0,p.x+p.w,0
+);
+
+grad.addColorStop(
+0,
+final ? '#ffd54f' : '#2ecc59'
+);
+
+grad.addColorStop(
+.5,
+final ? '#ff9800' : '#6eff8c'
+);
+
+grad.addColorStop(
+1,
+final ? '#ffd54f' : '#1f8f3d'
+);
+
+ctx.fillStyle=grad;
+
+ctx.fillRect(
+p.x,
+0,
+p.w,
+p.top
+);
+
+ctx.fillRect(
+p.x,
+p.top+game.gap,
+p.w,
+innerHeight
+);
+
+ctx.fillStyle=
+final
+? '#ffae00'
+: '#3ae55d';
+
+ctx.fillRect(
+p.x-8,
+p.top-28,
+p.w+16,
+28
+);
+
+ctx.fillRect(
+p.x-8,
+p.top+game.gap,
+p.w+16,
+28
+);
+
+if(final){
+
+ctx.fillStyle='white';
+
+ctx.font='bold 16px Arial';
+
+ctx.fillText(
+'FINAL',
+p.x+12,
+p.top+game.gap/2
+);
+
+ctx.fillStyle='#ffe100';
+
+for(let i=0;i<8;i++){
+
+const sx =
+p.x + p.w/2 +
+Math.sin((game.frame+i*10)*.1)*22;
+
+const sy =
+p.top+game.gap/2 +
+Math.cos((game.frame+i*10)*.1)*22;
+
+ctx.beginPath();
+
+ctx.arc(sx,sy,3,0,Math.PI*2);
+
+ctx.fill();
+}
+}
+}
+
+ctx.shadowBlur=0;
+}
+
+function drawBird(){
+
+const b = game.bird;
+
+ctx.save();
+
+ctx.translate(
+b.x,
+b.y
+);
+
+ctx.rotate(b.rot);
+
+ctx.shadowBlur=24;
+
+ctx.shadowColor='rgba(255,180,0,.7)';
+
+const body =
+ctx.createLinearGradient(
+-20,-20,25,25
+);
+
+body.addColorStop(0,'#fff48a');
+body.addColorStop(.5,'#ffbe0b');
+body.addColorStop(1,'#fb5607');
+
+ctx.fillStyle=body;
+
+ctx.beginPath();
+
+ctx.ellipse(
+0,0,
+28,21,
+0,0,
+Math.PI*2
+);
+
+ctx.fill();
+
+const wing =
+Math.sin(game.frame*.35)*5;
+
+ctx.fillStyle='#ffe066';
+
+ctx.beginPath();
+
+ctx.ellipse(
+-7,
+wing,
+16,
+9,
+-.5,
+0,
+Math.PI*2
+);
+
+ctx.fill();
+
+ctx.fillStyle='white';
+
+ctx.beginPath();
+
+ctx.arc(9,-6,6,0,Math.PI*2);
+
+ctx.fill();
+
+ctx.fillStyle='#111';
+
+ctx.beginPath();
+
+ctx.arc(11,-6,2.5,0,Math.PI*2);
+
+ctx.fill();
+
+ctx.fillStyle='#ff5a00';
+
+ctx.beginPath();
+
+ctx.moveTo(18,0);
+ctx.lineTo(34,6);
+ctx.lineTo(18,11);
+
+ctx.fill();
+
+ctx.restore();
+}
+
+function render(){
+
+ctx.clearRect(
+0,0,
+innerWidth,
+innerHeight
+);
+
+if(!running && !paused) return;
+
+ctx.save();
+
+const zoom = 0.95;
+
+ctx.translate(
+innerWidth*(1-zoom)*0.5,
+innerHeight*(1-zoom)*0.5
+);
+
+ctx.scale(zoom,zoom);
+
+drawBackground();
+
+drawPipes();
+
+drawBird();
+
+ctx.restore();
+}
+
+function loop(){
+
+requestAnimationFrame(loop);
+
+update();
+
+render();
+}
+
+loop();
+</script>
+
+</body>
+</html>
